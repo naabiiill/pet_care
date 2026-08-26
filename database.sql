@@ -1,0 +1,92 @@
+-- Database initialization for Pet Care Management System
+CREATE DATABASE IF NOT EXISTS `petcare_db`;
+USE `petcare_db`;
+
+-- Users Table
+CREATE TABLE IF NOT EXISTS `Users` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `Username` VARCHAR(100) NOT NULL UNIQUE,
+    `Email` VARCHAR(150) NOT NULL,
+    `PasswordHash` VARCHAR(255) NOT NULL,
+    `Role` VARCHAR(50) NOT NULL DEFAULT 'Staff',
+    `Status` VARCHAR(50) NOT NULL DEFAULT 'Active',
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Owners Table
+CREATE TABLE IF NOT EXISTS `Owners` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `Name` VARCHAR(150) NOT NULL,
+    `Phone` VARCHAR(50) NOT NULL,
+    `Email` VARCHAR(150) NOT NULL,
+    `Address` VARCHAR(255) NOT NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Pets Table
+CREATE TABLE IF NOT EXISTS `Pets` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `Name` VARCHAR(100) NOT NULL,
+    `OwnerId` INT NOT NULL,
+    `Species` VARCHAR(50) NOT NULL,
+    `Breed` VARCHAR(100) NOT NULL,
+    `Gender` VARCHAR(20) NOT NULL,
+    `DateOfBirth` DATE NULL,
+    `Weight` DECIMAL(8,2) NULL,
+    `Color` VARCHAR(50) NOT NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `FK_Pets_Owners` FOREIGN KEY (`OwnerId`) REFERENCES `Owners` (`Id`) ON DELETE CASCADE
+);
+
+-- Appointments Table
+CREATE TABLE IF NOT EXISTS `Appointments` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `PetId` INT NOT NULL,
+    `Veterinarian` VARCHAR(100) NOT NULL,
+    `Date` DATE NOT NULL,
+    `Time` TIME NOT NULL,
+    `Reason` VARCHAR(255) NOT NULL,
+    `Status` VARCHAR(50) NOT NULL DEFAULT 'Pending',
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `FK_Appointments_Pets` FOREIGN KEY (`PetId`) REFERENCES `Pets` (`Id`) ON DELETE CASCADE
+);
+
+-- Medical Records Table
+CREATE TABLE IF NOT EXISTS `MedicalRecords` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `PetId` INT NOT NULL,
+    `VisitDate` DATE NOT NULL,
+    `Veterinarian` VARCHAR(100) NOT NULL,
+    `Diagnosis` VARCHAR(255) NOT NULL,
+    `Treatment` VARCHAR(255) NOT NULL,
+    `Notes` TEXT NOT NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `FK_MedicalRecords_Pets` FOREIGN KEY (`PetId`) REFERENCES `Pets` (`Id`) ON DELETE CASCADE
+);
+
+-- Vaccinations Table
+CREATE TABLE IF NOT EXISTS `Vaccinations` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `PetId` INT NOT NULL,
+    `VaccineName` VARCHAR(100) NOT NULL,
+    `DateGiven` DATE NOT NULL,
+    `NextDue` DATE NOT NULL,
+    `Status` VARCHAR(50) NOT NULL DEFAULT 'Upcoming',
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `FK_Vaccinations_Pets` FOREIGN KEY (`PetId`) REFERENCES `Pets` (`Id`) ON DELETE CASCADE
+);
+
+-- Bills Table
+CREATE TABLE IF NOT EXISTS `Bills` (
+    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+    `PetId` INT NOT NULL,
+    `AppointmentId` INT NULL,
+    `ConsultationFee` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `TreatmentFee` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `Total` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `Status` VARCHAR(50) NOT NULL DEFAULT 'Unpaid',
+    `BillDate` DATE NOT NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `FK_Bills_Pets` FOREIGN KEY (`PetId`) REFERENCES `Pets` (`Id`) ON DELETE CASCADE,
+    CONSTRAINT `FK_Bills_Appointments` FOREIGN KEY (`AppointmentId`) REFERENCES `Appointments` (`Id`) ON DELETE SET NULL
+);

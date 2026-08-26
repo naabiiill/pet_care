@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Users - Pet Care Management</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Pet Care <span style="color:#e86c0b;">Management</span></h2>
+    <a href="index.html">Dashboard</a>
+    <a href="owners.html">Owners</a>
+    <a href="pets.html">Pets</a>
+    <a href="medical.html">Medical Records</a>
+    <a href="vaccinations.html">Vaccinations</a>
+    <a href="appointments.html">Appointments</a>
+    <a href="billing.html">Billing</a>
+    <a href="users.html" class="active">Users</a>
+    <div style="margin-top:auto;padding:15px;border-top:1px solid rgba(255,255,255,.2)">
+      <a href="#" class="logout-link" style="color:#fff8;">Logout</a>
+    </div>
+  </div>
+  <main class="main">
+    <div class="topbar">
+      <h2>User Management</h2>
+      <div style="display:flex;gap:10px;align-items:center">
+        <input type="text" id="search" placeholder="Search users..." style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:0.9rem">
+        <select id="role-filter" style="padding:6px 10px;border:1px solid var(--border);border-radius:4px">
+          <option value="">All Roles</option><option>Admin</option><option>Staff</option>
+        </select>
+        <button class="btn btn-accent" onclick="openModal()">Add User</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3>Users List</h3>
+      <table class="table" style="font-size:0.85rem">
+        <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="users-body"><tr><td colspan="6" style="text-align:center">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+    <div class="card" style="width:440px;padding:30px">
+      <h3 id="modal-title">Add User</h3>
+      <form id="user-form" style="display:grid;gap:12px;margin-top:15px">
+        <input type="hidden" id="edit-id">
+        <div><label>Username *</label><input id="f-username" type="text" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div><label>Email</label><input id="f-email" type="email" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div id="password-field"><label>Password *</label><input id="f-password" type="password" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label>Role</label>
+            <select id="f-role" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px">
+              <option>Admin</option><option>Staff</option>
+            </select>
+          </div>
+          <div id="status-field"><label>Status</label>
+            <select id="f-status" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px">
+              <option>Active</option><option>Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let users = [];
+    async function loadUsers() {
+      const s = document.getElementById('search').value;
+      const r = document.getElementById('role-filter').value;
+      let url = '/users?';
+      if (s) url += `search=${encodeURIComponent(s)}&`;
+      if (r) url += `role=${encodeURIComponent(r)}`;
+      users = await apiGet(url) || [];
+      renderTable();
+    }
+    function renderTable() {
+      const body = document.getElementById('users-body');
+      if (!users.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center">No users found</td></tr>'; return; }
+      body.innerHTML = users.map(u => `
+        <tr>
+          <td>USR${String(u.id).padStart(3,'0')}</td><td>${u.username}</td><td>${u.email}</td>
+          <td>${u.role}</td>
+          <td class="${u.status === 'Active' ? 'status-active' : 'status-inactive'}">${u.status}</td>
+          <td>
+            <button class="btn btn-sm btn-secondary" onclick="editUser(${u.id})">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+    function openModal(user = null) {
+      document.getElementById('modal-title').textContent = user ? 'Edit User' : 'Add User';
+      document.getElementById('edit-id').value = user?.id ?? '';
+      document.getElementById('f-username').value = user?.username ?? '';
+      document.getElementById('f-email').value = user?.email ?? '';
+      document.getElementById('f-role').value = user?.role ?? 'Staff';
+      document.getElementById('f-status').value = user?.status ?? 'Active';
+      document.getElementById('password-field').style.display = user ? 'none' : 'block';
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    function editUser(id) { openModal(users.find(u => u.id === id)); }
+    async function deleteUser(id) {
+      if (!confirm('Delete this user?')) return;
+      await apiDelete(`/users/${id}`);
+      showToast('User deleted');
+      loadUsers();
+    }
+    document.getElementById('user-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      if (id) {
+        await apiPut(`/users/${id}`, {
+          username: document.getElementById('f-username').value,
+          email: document.getElementById('f-email').value,
+          role: document.getElementById('f-role').value,
+          status: document.getElementById('f-status').value
+        });
+      } else {
+        await apiPost('/users', {
+          username: document.getElementById('f-username').value,
+          email: document.getElementById('f-email').value,
+          password: document.getElementById('f-password').value,
+          role: document.getElementById('f-role').value
+        });
+      }
+      showToast(id ? 'User updated' : 'User added');
+      closeModal(); loadUsers();
+    });
+    let t;
+    document.getElementById('search').addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadUsers, 300); });
+    document.getElementById('role-filter').addEventListener('change', loadUsers);
+    loadUsers();
+  </script>
+</body>
+</html>

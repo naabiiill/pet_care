@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owners - Pet Care Management</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Pet Care <span style="color:#e86c0b;">Management</span></h2>
+    <a href="index.html">Dashboard</a>
+    <a href="owners.html" class="active">Owners</a>
+    <a href="pets.html">Pets</a>
+    <a href="medical.html">Medical Records</a>
+    <a href="vaccinations.html">Vaccinations</a>
+    <a href="appointments.html">Appointments</a>
+    <a href="billing.html">Billing</a>
+    <a href="users.html">Users</a>
+    <div style="margin-top:auto;padding:15px;border-top:1px solid rgba(255,255,255,.2)">
+      <a href="#" class="logout-link" style="color:#fff8;">Logout</a>
+    </div>
+  </div>
+  <main class="main">
+    <div class="topbar">
+      <h2>Owner Management</h2>
+      <input type="text" id="search" placeholder="Search owners..." style="width:200px;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:0.9rem">
+      <button class="btn btn-accent" style="margin-left:10px" onclick="openModal()">Add Owner</button>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3>Owners List</h3>
+      <table class="table" style="font-size:0.85rem">
+        <thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th>Actions</th></tr></thead>
+        <tbody id="owners-body"><tr><td colspan="6" style="text-align:center">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Modal -->
+  <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+    <div class="card" style="width:460px;padding:30px;position:relative">
+      <h3 id="modal-title">Add Owner</h3>
+      <form id="owner-form" style="display:grid;gap:12px;margin-top:15px">
+        <input type="hidden" id="edit-id">
+        <div><label>Name *</label><input id="f-name" type="text" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div><label>Phone</label><input id="f-phone" type="text" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div><label>Email</label><input id="f-email" type="email" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div><label>Address</label><input id="f-address" type="text" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let owners = [];
+    async function loadOwners(search = '') {
+      owners = await apiGet('/owners' + (search ? `?search=${encodeURIComponent(search)}` : '')) || [];
+      renderTable();
+    }
+
+    function renderTable() {
+      const body = document.getElementById('owners-body');
+      if (!owners.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center">No owners found</td></tr>'; return; }
+      body.innerHTML = owners.map(o => `
+        <tr>
+          <td>OWN${String(o.id).padStart(3,'0')}</td><td>${o.name}</td><td>${o.phone}</td>
+          <td>${o.email}</td><td>${o.address}</td>
+          <td>
+            <button class="btn btn-sm btn-secondary" onclick="editOwner(${o.id})">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteOwner(${o.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function openModal(owner = null) {
+      document.getElementById('modal-title').textContent = owner ? 'Edit Owner' : 'Add Owner';
+      document.getElementById('edit-id').value = owner?.id ?? '';
+      document.getElementById('f-name').value = owner?.name ?? '';
+      document.getElementById('f-phone').value = owner?.phone ?? '';
+      document.getElementById('f-email').value = owner?.email ?? '';
+      document.getElementById('f-address').value = owner?.address ?? '';
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+    function editOwner(id) { openModal(owners.find(o => o.id === id)); }
+
+    async function deleteOwner(id) {
+      if (!confirm('Delete this owner?')) return;
+      await apiDelete(`/owners/${id}`);
+      showToast('Owner deleted');
+      loadOwners();
+    }
+
+    document.getElementById('owner-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const body = {
+        name: document.getElementById('f-name').value,
+        phone: document.getElementById('f-phone').value,
+        email: document.getElementById('f-email').value,
+        address: document.getElementById('f-address').value
+      };
+      if (id) await apiPut(`/owners/${id}`, body);
+      else await apiPost('/owners', body);
+      showToast(id ? 'Owner updated' : 'Owner added');
+      closeModal();
+      loadOwners();
+    });
+
+    let searchTimer;
+    document.getElementById('search').addEventListener('input', e => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadOwners(e.target.value), 300);
+    });
+
+    loadOwners();
+  </script>
+</body>
+</html>

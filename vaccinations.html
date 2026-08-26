@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vaccinations - Pet Care Management</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Pet Care <span style="color:#e86c0b;">Management</span></h2>
+    <a href="index.html">Dashboard</a>
+    <a href="owners.html">Owners</a>
+    <a href="pets.html">Pets</a>
+    <a href="medical.html">Medical Records</a>
+    <a href="vaccinations.html" class="active">Vaccinations</a>
+    <a href="appointments.html">Appointments</a>
+    <a href="billing.html">Billing</a>
+    <a href="users.html">Users</a>
+    <div style="margin-top:auto;padding:15px;border-top:1px solid rgba(255,255,255,.2)">
+      <a href="#" class="logout-link" style="color:#fff8;">Logout</a>
+    </div>
+  </div>
+  <main class="main">
+    <div class="topbar">
+      <h2>Vaccination Management</h2>
+      <input type="text" id="search" placeholder="Search vaccinations..." style="width:200px;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:0.9rem">
+      <button class="btn btn-accent" style="margin-left:10px" onclick="openModal()">Add Vaccination</button>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3>Vaccinations</h3>
+      <table class="table" style="font-size:0.85rem">
+        <thead><tr><th>ID</th><th>Pet</th><th>Vaccine Name</th><th>Date Given</th><th>Next Due</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="vac-body"><tr><td colspan="7" style="text-align:center">Loading...</td></tr></tbody>
+      </table>
+      <div id="overdue-alert" style="display:none;margin-top:15px;padding:10px;background:#fff8f0;border-radius:4px;color:#b35c00;font-size:0.85rem"></div>
+    </div>
+  </main>
+
+  <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+    <div class="card" style="width:460px;padding:30px">
+      <h3 id="modal-title">Add Vaccination</h3>
+      <form id="vac-form" style="display:grid;gap:12px;margin-top:15px">
+        <input type="hidden" id="edit-id">
+        <div><label>Pet *</label>
+          <select id="f-pet" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px">
+            <option value="">Select pet...</option>
+          </select>
+        </div>
+        <div><label>Vaccine Name *</label><input id="f-vaccine" type="text" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label>Date Given *</label><input id="f-given" type="date" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+          <div><label>Next Due *</label><input id="f-due" type="date" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        </div>
+        <div><label>Status</label>
+          <select id="f-status" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px">
+            <option>Upcoming</option><option>Due Soon</option><option>Overdue</option><option>Completed</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let vaccinations = [], pets = [];
+    async function loadData() {
+      pets = await apiGet('/pets') || [];
+      document.getElementById('f-pet').innerHTML = '<option value="">Select pet...</option>' + pets.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    }
+    async function loadVaccinations() {
+      const s = document.getElementById('search').value;
+      vaccinations = await apiGet('/vaccinations' + (s ? `?search=${encodeURIComponent(s)}` : '')) || [];
+      renderTable();
+    }
+    const statusClass = { 'Upcoming':'status-upcoming', 'Due Soon':'status-due', 'Overdue':'status-overdue', 'Completed':'status-completed' };
+    function renderTable() {
+      const body = document.getElementById('vac-body');
+      if (!vaccinations.length) { body.innerHTML = '<tr><td colspan="7" style="text-align:center">No vaccinations found</td></tr>'; return; }
+      body.innerHTML = vaccinations.map(v => `
+        <tr>
+          <td>V${String(v.id).padStart(3,'0')}</td><td>${v.petName}</td><td>${v.vaccineName}</td>
+          <td>${v.dateGiven}</td><td>${v.nextDue}</td>
+          <td class="${statusClass[v.status]||''}">${v.status}</td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editVac(${v.id})">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteVac(${v.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+      const overdue = vaccinations.filter(v => v.status === 'Overdue');
+      const alertEl = document.getElementById('overdue-alert');
+      if (overdue.length) {
+        alertEl.style.display = 'block';
+        alertEl.innerHTML = '<strong>⚠️ Overdue Vaccinations:</strong> ' + overdue.map(v => `${v.petName} - ${v.vaccineName} (Due: ${v.nextDue})`).join(', ');
+      } else alertEl.style.display = 'none';
+    }
+    function openModal(v = null) {
+      document.getElementById('modal-title').textContent = v ? 'Edit Vaccination' : 'Add Vaccination';
+      document.getElementById('edit-id').value = v?.id ?? '';
+      document.getElementById('f-pet').value = v?.petId ?? '';
+      document.getElementById('f-vaccine').value = v?.vaccineName ?? '';
+      document.getElementById('f-given').value = v?.dateGiven ?? '';
+      document.getElementById('f-due').value = v?.nextDue ?? '';
+      document.getElementById('f-status').value = v?.status ?? 'Upcoming';
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    function editVac(id) { openModal(vaccinations.find(v => v.id === id)); }
+    async function deleteVac(id) {
+      if (!confirm('Delete this vaccination?')) return;
+      await apiDelete(`/vaccinations/${id}`);
+      showToast('Vaccination deleted');
+      loadVaccinations();
+    }
+    document.getElementById('vac-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const body = {
+        petId: parseInt(document.getElementById('f-pet').value),
+        vaccineName: document.getElementById('f-vaccine').value,
+        dateGiven: document.getElementById('f-given').value,
+        nextDue: document.getElementById('f-due').value,
+        status: document.getElementById('f-status').value
+      };
+      if (id) await apiPut(`/vaccinations/${id}`, body);
+      else await apiPost('/vaccinations', body);
+      showToast(id ? 'Vaccination updated' : 'Vaccination added');
+      closeModal(); loadVaccinations();
+    });
+    let t;
+    document.getElementById('search').addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadVaccinations, 300); });
+    loadData(); loadVaccinations();
+  </script>
+</body>
+</html>

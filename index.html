@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pet Care Management System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Pet Care <span style="color:#e86c0b;">Management</span></h2>
+    <a href="index.html" class="active">Dashboard</a>
+    <a href="owners.html">Owners</a>
+    <a href="pets.html">Pets</a>
+    <a href="medical.html">Medical Records</a>
+    <a href="vaccinations.html">Vaccinations</a>
+    <a href="appointments.html">Appointments</a>
+    <a href="billing.html">Billing</a>
+    <a href="users.html">Users</a>
+    <div style="margin-top:auto;padding:15px;border-top:1px solid rgba(255,255,255,.2)">
+      <a href="#" class="logout-link" style="color:#fff8;">Logout</a>
+    </div>
+  </div>
+  <main class="main">
+    <div class="topbar">
+      <div class="search"><input type="text" placeholder="Search..." style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:0.9rem;"></div>
+      <span id="welcome-user" style="font-size:0.8rem;color:var(--muted);">Welcome, Admin</span>
+    </div>
+    <section class="dashboard">
+      <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:25px">
+        <div class="card" style="padding:15px;text-align:center"><div style="font-size:2.5rem;margin-bottom:8px;">👥</div><h3>Total Owners</h3><div id="stat-owners" style="font-size:2rem;font-weight:bold;color:var(--primary)">—</div></div>
+        <div class="card" style="padding:15px;text-align:center"><div style="font-size:2.5rem;margin-bottom:8px;">🐾</div><h3>Total Pets</h3><div id="stat-pets" style="font-size:2rem;font-weight:bold;color:var(--primary)">—</div></div>
+        <div class="card" style="padding:15px;text-align:center"><div style="font-size:2.5rem;margin-bottom:8px;">📅</div><h3>Today's Appointments</h3><div id="stat-appts" style="font-size:2rem;font-weight:bold;color:var(--primary)">—</div></div>
+        <div class="card" style="padding:15px;text-align:center"><div style="font-size:2.5rem;margin-bottom:8px;">💉</div><h3>Upcoming Vaccinations</h3><div id="stat-vac" style="font-size:2rem;font-weight:bold;color:#e86c0b">—</div></div>
+        <div class="card" style="padding:15px;text-align:center"><div style="font-size:2.5rem;margin-bottom:8px;">💰</div><h3>Unpaid Bills</h3><div id="stat-bills" style="font-size:2rem;font-weight:bold;color:#c0392b">—</div></div>
+      </div>
+      <div class="grid" style="display:grid;grid-template-columns:2fr 1fr;gap:25px;margin-top:25px">
+        <div>
+          <h3>Recent Appointments</h3>
+          <table class="table" style="font-size:0.85rem">
+            <thead><tr><th>ID</th><th>Pet</th><th>Owner</th><th>Date</th><th>Status</th></tr></thead>
+            <tbody id="recent-appts"><tr><td colspan="5" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Upcoming Vaccinations</h3>
+          <table class="table" style="font-size:0.85rem">
+            <thead><tr><th>Pet</th><th>Vaccine</th><th>Next Due</th><th>Status</th></tr></thead>
+            <tbody id="upcoming-vac"><tr><td colspan="4" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="background:var(--card);border-radius:8px;padding:20px;margin-top:25px">
+        <h3>Quick Actions</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+          <a href="pets.html" class="btn btn-secondary">Add Pet</a>
+          <a href="appointments.html" class="btn btn-accent">Book Appointment</a>
+          <a href="billing.html" class="btn btn-secondary">Create Bill</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="api.js"></script>
+  <script>
+    async function loadDashboard() {
+      const data = await apiGet('/dashboard');
+      if (!data) return;
+      document.getElementById('stat-owners').textContent = data.totalOwners;
+      document.getElementById('stat-pets').textContent = data.totalPets;
+      document.getElementById('stat-appts').textContent = data.todayAppointments;
+      document.getElementById('stat-vac').textContent = data.upcomingVaccinations;
+      document.getElementById('stat-bills').textContent = data.unpaidBills;
+
+      const apptBody = document.getElementById('recent-appts');
+      apptBody.innerHTML = data.recentAppointments.length === 0
+        ? '<tr><td colspan="5" style="text-align:center">No appointments</td></tr>'
+        : data.recentAppointments.map(a => `
+            <tr><td>AP${String(a.id).padStart(3,'0')}</td><td>${a.petName}</td><td>${a.ownerName}</td>
+            <td>${a.date}</td><td>${a.status}</td></tr>`).join('');
+
+      const vacBody = document.getElementById('upcoming-vac');
+      vacBody.innerHTML = data.upcomingVaccinationList.length === 0
+        ? '<tr><td colspan="4" style="text-align:center">None</td></tr>'
+        : data.upcomingVaccinationList.map(v => `
+            <tr><td>${v.petName}</td><td>${v.vaccineName}</td><td>${v.nextDue}</td><td>${v.status}</td></tr>`).join('');
+    }
+    loadDashboard();
+  </script>
+</body>
+</html>

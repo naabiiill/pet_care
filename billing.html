@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billing - Pet Care Management</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Pet Care <span style="color:#e86c0b;">Management</span></h2>
+    <a href="index.html">Dashboard</a>
+    <a href="owners.html">Owners</a>
+    <a href="pets.html">Pets</a>
+    <a href="medical.html">Medical Records</a>
+    <a href="vaccinations.html">Vaccinations</a>
+    <a href="appointments.html">Appointments</a>
+    <a href="billing.html" class="active">Billing</a>
+    <a href="users.html">Users</a>
+    <div style="margin-top:auto;padding:15px;border-top:1px solid rgba(255,255,255,.2)">
+      <a href="#" class="logout-link" style="color:#fff8;">Logout</a>
+    </div>
+  </div>
+  <main class="main">
+    <div class="topbar">
+      <h2>Billing</h2>
+      <button class="btn btn-accent" onclick="openModal()">Create Bill</button>
+      <input type="text" id="search" placeholder="Search bills..." style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:0.9rem;margin-left:10px">
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3>Bills</h3>
+      <table class="table" style="font-size:0.85rem">
+        <thead><tr><th>ID</th><th>Pet</th><th>Owner</th><th>Consultation</th><th>Treatment</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="bills-body"><tr><td colspan="9" style="text-align:center">Loading...</td></tr></tbody>
+      </table>
+      <div id="unpaid-alert" style="display:none;margin-top:15px;padding:10px;background:#f8d7da;color:#721c24;border-radius:4px;font-size:0.85rem"></div>
+    </div>
+  </main>
+
+  <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+    <div class="card" style="width:460px;padding:30px">
+      <h3 id="modal-title">Create Bill</h3>
+      <form id="bill-form" style="display:grid;gap:12px;margin-top:15px">
+        <input type="hidden" id="edit-id">
+        <div><label>Pet *</label>
+          <select id="f-pet" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px">
+            <option value="">Select pet...</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label>Consultation Fee ($)</label><input id="f-consult" type="number" step="0.01" min="0" value="0" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px" oninput="calcTotal()"></div>
+          <div><label>Treatment Fee ($)</label><input id="f-treatment" type="number" step="0.01" min="0" value="0" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px" oninput="calcTotal()"></div>
+        </div>
+        <div style="padding:10px;background:var(--bg);border-radius:4px;font-weight:bold">Total: $<span id="f-total">0.00</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label>Status</label>
+            <select id="f-status" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px">
+              <option>Unpaid</option><option>Paid</option>
+            </select>
+          </div>
+          <div><label>Bill Date</label><input id="f-date" type="date" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;margin-top:4px"></div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let bills = [], pets = [];
+    function calcTotal() {
+      const c = parseFloat(document.getElementById('f-consult').value) || 0;
+      const t = parseFloat(document.getElementById('f-treatment').value) || 0;
+      document.getElementById('f-total').textContent = (c + t).toFixed(2);
+    }
+    async function loadData() {
+      pets = await apiGet('/pets') || [];
+      document.getElementById('f-pet').innerHTML = '<option value="">Select pet...</option>' + pets.map(p => `<option value="${p.id}">${p.name} (${p.ownerName})</option>`).join('');
+    }
+    async function loadBills() {
+      const s = document.getElementById('search').value;
+      bills = await apiGet('/bills' + (s ? `?search=${encodeURIComponent(s)}` : '')) || [];
+      renderTable();
+    }
+    function renderTable() {
+      const body = document.getElementById('bills-body');
+      if (!bills.length) { body.innerHTML = '<tr><td colspan="9" style="text-align:center">No bills found</td></tr>'; return; }
+      body.innerHTML = bills.map(b => `
+        <tr>
+          <td>B${String(b.id).padStart(3,'0')}</td><td>${b.petName}</td><td>${b.ownerName}</td>
+          <td>$${Number(b.consultationFee).toFixed(2)}</td><td>$${Number(b.treatmentFee).toFixed(2)}</td>
+          <td><strong>$${Number(b.total).toFixed(2)}</strong></td>
+          <td class="${b.status === 'Paid' ? 'status-paid' : 'status-unpaid'}">${b.status}</td>
+          <td>${b.billDate}</td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editBill(${b.id})">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteBill(${b.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+      const unpaid = bills.filter(b => b.status === 'Unpaid');
+      const total = unpaid.reduce((s, b) => s + Number(b.total), 0);
+      const alertEl = document.getElementById('unpaid-alert');
+      if (unpaid.length) {
+        alertEl.style.display = 'block';
+        alertEl.innerHTML = `<strong>Unpaid Bills:</strong> ${unpaid.length} outstanding (Total: $${total.toFixed(2)})`;
+      } else alertEl.style.display = 'none';
+    }
+    function openModal(bill = null) {
+      document.getElementById('modal-title').textContent = bill ? 'Edit Bill' : 'Create Bill';
+      document.getElementById('edit-id').value = bill?.id ?? '';
+      document.getElementById('f-pet').value = bill?.petId ?? '';
+      document.getElementById('f-consult').value = bill?.consultationFee ?? 0;
+      document.getElementById('f-treatment').value = bill?.treatmentFee ?? 0;
+      document.getElementById('f-status').value = bill?.status ?? 'Unpaid';
+      document.getElementById('f-date').value = bill?.billDate ?? new Date().toISOString().split('T')[0];
+      calcTotal();
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    function editBill(id) { openModal(bills.find(b => b.id === id)); }
+    async function deleteBill(id) {
+      if (!confirm('Delete this bill?')) return;
+      await apiDelete(`/bills/${id}`);
+      showToast('Bill deleted');
+      loadBills();
+    }
+    document.getElementById('bill-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const body = {
+        petId: parseInt(document.getElementById('f-pet').value),
+        consultationFee: parseFloat(document.getElementById('f-consult').value) || 0,
+        treatmentFee: parseFloat(document.getElementById('f-treatment').value) || 0,
+        status: document.getElementById('f-status').value,
+        billDate: document.getElementById('f-date').value
+      };
+      if (id) await apiPut(`/bills/${id}`, body);
+      else await apiPost('/bills', body);
+      showToast(id ? 'Bill updated' : 'Bill created');
+      closeModal(); loadBills();
+    });
+    let t;
+    document.getElementById('search').addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadBills, 300); });
+    loadData(); loadBills();
+  </script>
+</body>
+</html>
